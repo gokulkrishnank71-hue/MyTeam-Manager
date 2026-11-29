@@ -36,6 +36,14 @@
   <main class="module-main">
     {% include 'includes/module_topbar.html' with page_title='Company Admin' search_id='adminSearch' search_placeholder='Search company work...' %}
 
+    {% if messages %}
+      <section class="message-list" aria-label="Company admin messages">
+        {% for message in messages %}
+          <div class="message-card {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </section>
+    {% endif %}
+
     <section class="page-heading">
       <div>
         <span class="role-kicker">Company admin workspace</span>
@@ -43,8 +51,8 @@
         <p>Manage company structure, teams, projects, tasks, and delivery risk.</p>
       </div>
       <div class="heading-actions">
-        <button class="work-button primary-button" type="button"><svg><use href="#icon-plus"></use></svg><span>Create Task</span></button>
-        <button class="work-button ghost-button" type="button"><svg><use href="#icon-users"></use></svg><span>Add Member</span></button>
+        <button class="work-button primary-button" type="button" data-open-modal="create-admin-project"><svg><use href="#icon-plus"></use></svg><span>New Project</span></button>
+        <!--<button class="work-button ghost-button" type="button"><svg><use href="#icon-users"></use></svg><span>Add Member</span></button>-->
       </div>
     </section>
 
@@ -52,7 +60,7 @@
       <article class="metric-card"><div><small>Members</small><strong>5</strong></div><span class="metric-icon"><svg><use href="#icon-users"></use></svg></span><em>1 admin, 1 lead, 3 members</em></article>
       <article class="metric-card"><div><small>Active Teams</small><strong>1</strong></div><span class="metric-icon blue"><svg><use href="#icon-dashboard"></use></svg></span><em>Backend Team is active</em></article>
       <article class="metric-card"><div><small>Projects</small><strong>1</strong></div><span class="metric-icon green"><svg><use href="#icon-folder"></use></svg></span><em>Employee Task Tracker API</em></article>
-      <article class="metric-card"><div><small>Open Tasks</small><strong>5</strong></div><span class="metric-icon orange"><svg><use href="#icon-task"></use></svg></span><em>2 high priority items</em></article>
+      <!--<article class="metric-card"><div><small>Open Tasks</small><strong>5</strong></div><span class="metric-icon orange"><svg><use href="#icon-task"></use></svg></span><em>2 high priority items</em></article>-->
     </section>
 
     <section class="role-action-grid mt-4" aria-label="Company admin actions">
@@ -97,6 +105,111 @@
       </aside>
     </section>
   </main>
+
+  <aside class="workspace-modal" data-modal data-modal-name="create-admin-project" aria-hidden="true">
+    <button class="modal-backdrop-lite" type="button" data-close-modal aria-label="Close modal"></button>
+    <section class="modal-panel admin-project-modal" aria-label="Create project form">
+      <header class="modal-head">
+        <h2>Create New Project</h2>
+        <button class="plain-icon" type="button" data-close-modal aria-label="Close modal">&times;</button>
+      </header>
+      <div class="modal-body">
+        <form class="form-grid" method="post" action="{% url 'dashboard' %}">
+          {% csrf_token %}
+          <input type="hidden" name="form_name" value="create_admin_project">
+
+          <label>
+            Project name
+            <input class="field" type="text" name="project_name" placeholder="Example: Employee Task Tracker API" required>
+          </label>
+          <label>
+            Project description
+            <textarea class="field" name="project_description" placeholder="What this project should deliver"></textarea>
+          </label>
+
+          <div class="admin-modal-grid">
+            <label>
+              Status
+              <select class="field" name="status">
+                {% for value, label in project_status_choices %}
+                  <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>
+              Priority
+              <select class="field" name="priority">
+                {% for value, label in project_priority_choices %}
+                  <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </div>
+
+          <div class="admin-modal-grid">
+            <label>
+              Start date
+              <input class="field" type="date" name="start_date">
+            </label>
+            <label>
+              Due date
+              <input class="field" type="date" name="due_date">
+            </label>
+          </div>
+
+          <div class="modal-section-title">
+            <strong>Team Setup</strong>
+            <span>Name the team and choose the people who should work on this project.</span>
+          </div>
+
+          <label>
+            Team name
+            <input class="field" type="text" name="team_name" placeholder="Example: Backend Team" required>
+          </label>
+          <label>
+            Department
+            <input class="field" type="text" name="team_department" placeholder="Example: Engineering">
+          </label>
+          <label>
+            Team description
+            <textarea class="field" name="team_description" placeholder="What this team owns"></textarea>
+          </label>
+
+          <label>
+            Team lead
+            <select class="field" name="team_lead">
+              <option value="">Use me as project owner</option>
+              {% for company_user in company_users %}
+                <option value="{{ company_user.user.id }}">{{ company_user.user.username }} - {{ company_user.user.email|default:"No email" }}</option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <div class="admin-member-picker">
+            <span>Team members</span>
+            <div class="admin-member-list">
+              {% for company_user in company_users %}
+                <label class="admin-member-option">
+                  <input type="checkbox" name="team_members" value="{{ company_user.user.id }}">
+                  <span>
+                    <strong>{{ company_user.user.username }}</strong>
+                    <small>{{ company_user.get_role_display }}{% if company_user.user.email %} - {{ company_user.user.email }}{% endif %}</small>
+                  </span>
+                </label>
+              {% empty %}
+                <p class="empty-state">No company users found yet.</p>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button class="work-button ghost-button" type="button" data-close-modal>Cancel</button>
+            <button class="work-button primary-button" type="submit">Create Project</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </aside>
 
   <script src="{% static 'js/core/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'js/workspace.js' %}"></script>

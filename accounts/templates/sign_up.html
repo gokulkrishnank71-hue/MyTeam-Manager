@@ -27,14 +27,22 @@
   <main class="sign-up-layout">
     <section class="signup-art" aria-label="Sign up illustration"></section>
     <section class="signup-form-wrap">
-      <form class="signup-form" method="get">
+      <form class="signup-form" method="post">
+        {% csrf_token %}
         <h1>Sign Up</h1>
         <p>Enter your email and password to register</p>
-        <input type="text" name="name" placeholder="Name" aria-label="Name">
-        <input type="email" name="email" placeholder="Email" aria-label="Email">
-        <input type="password" name="password" placeholder="Password" aria-label="Password">
+        {% if messages %}
+          <div class="auth-messages" aria-label="Sign up messages">
+            {% for message in messages %}
+              <div class="auth-message {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        <input type="text" name="username" placeholder="Username" aria-label="Username" required>
+        <input type="email" name="email" placeholder="Email" aria-label="Email" required>
+        <input type="password" name="password" placeholder="Password" aria-label="Password" required>
         <label class="terms-row">
-          <input type="checkbox">
+          <input type="checkbox" name="terms" required>
           <span></span>
           I agree the <strong>Terms and Conditions</strong>
         </label>

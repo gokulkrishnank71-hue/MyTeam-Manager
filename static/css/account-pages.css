@@ -462,6 +462,33 @@
   padding: 2.65rem 1.35rem 2.35rem;
 }
 
+.auth-messages {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.auth-message {
+  padding: 0.75rem 0.85rem;
+  color: #1f2937;
+  background: #eef6ff;
+  border: 1px solid #cfe7ff;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.auth-message.error {
+  color: #8a2f1f;
+  background: #fff1ec;
+  border-color: #ffd2c2;
+}
+
+.auth-message.success {
+  color: #17613a;
+  background: #eaf8ef;
+  border-color: #c9ebd5;
+}
+
 .auth-card-body input,
 .signup-form input {
   width: 100%;

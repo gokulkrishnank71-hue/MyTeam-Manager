@@ -25,13 +25,22 @@
   </header>
 
   <main class="auth-center">
-    <form class="auth-card sign-in-card" method="post">      <div class="auth-card-title">
+    <form class="auth-card sign-in-card" method="post">
       {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="auth-card-title">
         <h1>Sign in</h1>
       </div>
       <div class="auth-card-body">
-        <input type="username" name="username" placeholder="username" aria-label="username">
-        <input type="password" name="password" placeholder="Password" aria-label="Password">
+        {% if messages %}
+          <div class="auth-messages" aria-label="Sign in messages">
+            {% for message in messages %}
+              <div class="auth-message {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        <input type="text" name="username" placeholder="Username" aria-label="Username" required>
+        <input type="password" name="password" placeholder="Password" aria-label="Password" required>
         <label class="auth-toggle">
           <input type="checkbox">
           <span></span>

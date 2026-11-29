@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', function () {
   const drawer = document.querySelector('[data-drawer]');
   const modals = Array.from(document.querySelectorAll('[data-modal]'));
+  let lockedScrollY = 0;
 
   function findModal(name) {
     if (!name) {
@@ -16,10 +17,32 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  function closeModal() {
+  function lockPageScroll() {
+    lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    document.documentElement.classList.add('modal-open');
+    document.body.classList.add('modal-open');
+    document.body.style.top = '-' + lockedScrollY + 'px';
+  }
+
+  function unlockPageScroll() {
+    document.documentElement.classList.remove('modal-open');
+    document.body.classList.remove('modal-open');
+    document.body.style.top = '';
+    window.scrollTo(0, lockedScrollY);
+  }
+
+  function hideModals() {
     modals.forEach(function (modal) {
       modal.classList.remove('is-open');
     });
+  }
+
+  function closeModal() {
+    hideModals();
+
+    if (document.body.classList.contains('modal-open')) {
+      unlockPageScroll();
+    }
   }
 
   document.querySelectorAll('[data-open-drawer]').forEach(function (item) {
@@ -69,8 +92,9 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
 
-      closeModal();
+      hideModals();
       modal.classList.add('is-open');
+      lockPageScroll();
     });
 
     item.addEventListener('keydown', function (event) {

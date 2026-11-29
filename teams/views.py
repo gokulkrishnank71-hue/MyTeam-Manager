@@ -1,9 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 
 from companies.models import CompanyMember
+from accounts.models import UserProfile
 from tasks.models import Task
 from .models import Team, TeamMember
 
@@ -31,6 +34,104 @@ def _manageable_team_queryset(company, can_manage_teams, lead_team_ids):
         return Team.objects.filter(company=company)
 
     return Team.objects.filter(company=company, id__in=lead_team_ids)
+
+
+def _create_company_member(request, company, can_manage_company_members):
+    if not can_manage_company_members:
+        messages.error(request, "Only company admin can add company users.")
+        return redirect("teams")
+
+    username = request.POST.get("username", "").strip()
+    email = request.POST.get("email", "").strip().lower()
+    password = request.POST.get("password", "")
+    role = request.POST.get("company_role", "member")
+
+    if role not in dict(CompanyMember.ROLE_CHOICES):
+        role = "member"
+
+    if not username or not email or not password:
+        messages.error(request, "Username, email, and password are required.")
+        return redirect("teams")
+
+    if User.objects.filter(username=username).exists():
+        messages.error(request, "This username is already taken.")
+        return redirect("teams")
+
+    if User.objects.filter(email=email).exists():
+        messages.error(request, "This email is already registered.")
+        return redirect("teams")
+
+    try:
+        validate_password(password)
+    except ValidationError as error:
+        for message in error.messages:
+            messages.error(request, message)
+        return redirect("teams")
+
+    user = User.objects.create_user(
+        username=username,
+        email=email,
+        password=password,
+    )
+    UserProfile.objects.get_or_create(user=user)
+    CompanyMember.objects.create(company=company, user=user, role=role)
+    messages.success(request, "Company user added successfully.")
+    return redirect("teams")
+
+
+def _update_company_member(request, company, can_manage_company_members):
+    if not can_manage_company_members:
+        messages.error(request, "Only company admin can update company roles.")
+        return redirect("teams")
+
+    company_user = CompanyMember.objects.filter(
+        id=request.POST.get("company_member_id"),
+        company=company,
+    ).select_related("user").first()
+    role = request.POST.get("company_role", "member")
+
+    if not company_user:
+        messages.error(request, "Company user not found.")
+        return redirect("teams")
+
+    if role not in dict(CompanyMember.ROLE_CHOICES):
+        role = "member"
+
+    if company_user.user_id == request.user.id and role != "company_admin":
+        messages.error(request, "You cannot remove your own company admin role.")
+        return redirect("teams")
+
+    company_user.role = role
+    company_user.save(update_fields=["role"])
+    messages.success(request, "Company role updated successfully.")
+    return redirect("teams")
+
+
+def _delete_company_member(request, company, can_manage_company_members):
+    if not can_manage_company_members:
+        messages.error(request, "Only company admin can remove company users.")
+        return redirect("teams")
+
+    company_user = CompanyMember.objects.filter(
+        id=request.POST.get("company_member_id"),
+        company=company,
+    ).select_related("user").first()
+
+    if not company_user:
+        messages.error(request, "Company user not found.")
+        return redirect("teams")
+
+    if company_user.user_id == request.user.id:
+        messages.error(request, "You cannot remove yourself from the company.")
+        return redirect("teams")
+
+    TeamMember.objects.filter(
+        team__company=company,
+        user=company_user.user,
+    ).delete()
+    company_user.delete()
+    messages.success(request, "Company user removed successfully.")
+    return redirect("teams")
 
 
 def _create_team(request, company, can_manage_teams):
@@ -203,17 +304,21 @@ def teams(request):
 
     if not company_member:
         return render(request, "teams.html", {
+            "company_member_rows": [],
             "team_rows": [],
             "member_rows": [],
             "team_options": Team.objects.none(),
             "available_users": User.objects.none(),
+            "company_role_choices": CompanyMember.ROLE_CHOICES,
             "role_choices": TeamMember.ROLE_CHOICES,
+            "can_manage_company_members": False,
             "can_manage_teams": False,
             "can_manage_members": False,
         })
 
     company = company_member.company
     can_manage_teams = _can_manage_company_teams(company_member)
+    can_manage_company_members = can_manage_teams
     lead_team_ids = _lead_team_ids(request.user, company)
     manageable_teams = _manageable_team_queryset(
         company,
@@ -224,6 +329,15 @@ def teams(request):
 
     if request.method == "POST":
         form_name = request.POST.get("form_name")
+
+        if form_name == "create_company_member":
+            return _create_company_member(request, company, can_manage_company_members)
+
+        if form_name == "update_company_member":
+            return _update_company_member(request, company, can_manage_company_members)
+
+        if form_name == "delete_company_member":
+            return _delete_company_member(request, company, can_manage_company_members)
 
         if form_name == "create_team":
             return _create_team(request, company, can_manage_teams)
@@ -262,6 +376,32 @@ def teams(request):
     available_users = User.objects.filter(
         companymember__company=company,
     ).distinct().order_by("username")
+
+    company_members = CompanyMember.objects.filter(
+        company=company,
+    ).select_related("user").order_by("user__username")
+
+    company_member_rows = []
+    for row in company_members:
+        company_team_count = TeamMember.objects.filter(
+            team__company=company,
+            user=row.user,
+        ).count()
+        company_active_task_count = Task.objects.filter(
+            project__team__company=company,
+            assigned_to=row.user,
+        ).exclude(status="done").count()
+        company_member_rows.append({
+            "id": row.id,
+            "user_id": row.user.id,
+            "username": row.user.username,
+            "email": row.user.email or "No email added",
+            "role_value": row.role,
+            "role_label": row.get_role_display(),
+            "team_count": company_team_count,
+            "active_task_count": company_active_task_count,
+            "is_current_user": row.user_id == request.user.id,
+        })
 
     team_rows = []
     for team in visible_teams:
@@ -322,11 +462,14 @@ def teams(request):
         })
 
     context = {
+        "company_member_rows": company_member_rows,
         "team_rows": team_rows,
         "member_rows": member_rows,
         "team_options": manageable_teams.order_by("name"),
         "available_users": available_users,
+        "company_role_choices": CompanyMember.ROLE_CHOICES,
         "role_choices": TeamMember.ROLE_CHOICES,
+        "can_manage_company_members": can_manage_company_members,
         "can_manage_teams": can_manage_teams,
         "can_manage_members": can_manage_members,
     }

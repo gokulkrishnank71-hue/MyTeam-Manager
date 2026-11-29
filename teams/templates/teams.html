@@ -32,6 +32,12 @@
         <p>Manage members, roles, availability, and team capacity.</p>
       </div>
       <div class="heading-actions">
+        {% if can_manage_company_members %}
+          <button class="work-button primary-button" type="button" data-open-modal="create-company-member">
+            <svg><use href="#icon-user"></use></svg>
+            <span>Add Company User</span>
+          </button>
+        {% endif %}
         {% if can_manage_teams %}
           <button class="work-button ghost-button" type="button" data-open-modal="create-team">
             <svg><use href="#icon-folder"></use></svg>
@@ -46,6 +52,61 @@
         {% endif %}
       </div>
     </section>
+
+    {% if can_manage_company_members %}
+      <section class="panel mt-4">
+        <div class="section-head">
+          <div>
+            <h2>Company Users</h2>
+            <p class="panel-subtitle">Create users, assign company roles, and prepare them for teams.</p>
+          </div>
+          <span class="badge-pill badge-blue">{{ company_member_rows|length }} user(s)</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table data-table align-middle">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Company Role</th>
+                <th>Teams</th>
+                <th>Active Tasks</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in company_member_rows %}
+                <tr data-search-text="{{ row.username }} {{ row.email }} {{ row.role_label }}">
+                  <td>
+                    <div class="person-cell">
+                      <span class="summary-icon blue"><svg><use href="#icon-user"></use></svg></span>
+                      <div>
+                        <strong>{{ row.username }}</strong>
+                        <small>{{ row.email }}</small>
+                      </div>
+                    </div>
+                  </td>
+                  <td><span class="status-pill status-review">{{ row.role_label }}</span></td>
+                  <td>{{ row.team_count }}</td>
+                  <td>{{ row.active_task_count }}</td>
+                  <td>
+                    <div class="table-actions">
+                      <button class="work-button ghost-button compact-button" type="button" data-open-modal="edit-company-member-{{ row.id }}">Edit</button>
+                      {% if not row.is_current_user %}
+                        <button class="work-button danger-button compact-button" type="button" data-open-modal="delete-company-member-{{ row.id }}">Delete</button>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="5">No company users found.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
 
     <section class="layout-grid">
       <article class="panel">
@@ -154,6 +215,119 @@
   </main>
 
   {% include 'includes/workspace_drawer.html' %}
+
+  {% if can_manage_company_members %}
+    <aside class="workspace-modal" data-modal data-modal-name="create-company-member" aria-hidden="true">
+      <button class="modal-backdrop-lite" type="button" data-close-modal aria-label="Close modal"></button>
+      <section class="modal-panel" aria-label="Add company user form">
+        <header class="modal-head">
+          <h2>Add Company User</h2>
+          <button class="plain-icon" type="button" data-close-modal aria-label="Close modal">&times;</button>
+        </header>
+        <div class="modal-body">
+          <form class="form-grid" method="post" action="{% url 'teams' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_name" value="create_company_member">
+
+            <label>
+              Username
+              <input class="field" type="text" name="username" placeholder="Example: backendlead" required>
+            </label>
+            <label>
+              Email
+              <input class="field" type="email" name="email" placeholder="name@company.com" required>
+            </label>
+            <label>
+              Temporary password
+              <input class="field" type="password" name="password" placeholder="Set initial password" required>
+            </label>
+            <label>
+              Company role
+              <select class="field" name="company_role">
+                {% for value, label in company_role_choices %}
+                  <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+
+            <div class="modal-actions">
+              <button class="work-button ghost-button" type="button" data-close-modal>Cancel</button>
+              <button class="work-button primary-button" type="submit">Add User</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </aside>
+
+    {% for row in company_member_rows %}
+      <aside class="workspace-modal" data-modal data-modal-name="edit-company-member-{{ row.id }}" aria-hidden="true">
+        <button class="modal-backdrop-lite" type="button" data-close-modal aria-label="Close modal"></button>
+        <section class="modal-panel" aria-label="Edit company user form">
+          <header class="modal-head">
+            <h2>Edit Company Role</h2>
+            <button class="plain-icon" type="button" data-close-modal aria-label="Close modal">&times;</button>
+          </header>
+          <div class="modal-body">
+            <form class="form-grid" method="post" action="{% url 'teams' %}">
+              {% csrf_token %}
+              <input type="hidden" name="form_name" value="update_company_member">
+              <input type="hidden" name="company_member_id" value="{{ row.id }}">
+
+              <div class="modal-warning">
+                <strong>{{ row.username }}</strong>
+                <span>{{ row.email }}</span>
+              </div>
+              <label>
+                Company role
+                <select class="field" name="company_role">
+                  {% for value, label in company_role_choices %}
+                    <option value="{{ value }}" {% if value == row.role_value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+
+              <div class="modal-actions">
+                {% if not row.is_current_user %}
+                  <button class="work-button danger-button" type="button" data-open-modal="delete-company-member-{{ row.id }}">Delete User</button>
+                {% endif %}
+                <button class="work-button ghost-button" type="button" data-close-modal>Cancel</button>
+                <button class="work-button primary-button" type="submit">Update Role</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </aside>
+
+      {% if not row.is_current_user %}
+        <aside class="workspace-modal" data-modal data-modal-name="delete-company-member-{{ row.id }}" aria-hidden="true">
+          <button class="modal-backdrop-lite" type="button" data-close-modal aria-label="Close modal"></button>
+          <section class="modal-panel" aria-label="Delete company user confirmation">
+            <header class="modal-head">
+              <h2>Delete Company User</h2>
+              <button class="plain-icon" type="button" data-close-modal aria-label="Close modal">&times;</button>
+            </header>
+            <div class="modal-body">
+              <form class="form-grid" method="post" action="{% url 'teams' %}">
+                {% csrf_token %}
+                <input type="hidden" name="form_name" value="delete_company_member">
+                <input type="hidden" name="company_member_id" value="{{ row.id }}">
+
+                <div class="modal-warning">
+                  <strong>{{ row.username }}</strong>
+                  <span>This removes the user from the company and all company teams.</span>
+                </div>
+
+                <div class="modal-actions">
+                  <button class="work-button ghost-button" type="button" data-close-modal>Cancel</button>
+                  <button class="work-button danger-button" type="submit">Delete User</button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </aside>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
 
   {% if can_manage_teams %}
     <!-- C in CRUD for Team: this modal creates a new team. -->

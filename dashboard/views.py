@@ -8,7 +8,7 @@ from django.utils import timezone
 from companies.models import CompanyMember
 from projects.models import Project
 from tasks.models import Task
-from teams.models import TeamMember
+from teams.models import Team, TeamMember
 
 
 def _status_badge_class(status):
@@ -137,14 +137,118 @@ def _delete_task_for_lead(request, lead_team_member):
     return redirect("dashboard")
 
 
+def _create_project_for_company_admin(request, company_member):
+    # Company admin can set up a project, its team, and team members in one flow.
+    if not company_member or company_member.role != "company_admin":
+        messages.error(request, "Only company admin can create company projects.")
+        return redirect("dashboard")
+
+    company = company_member.company
+    project_name = request.POST.get("project_name", "").strip()
+    project_description = request.POST.get("project_description", "").strip()
+    team_name = request.POST.get("team_name", "").strip()
+    team_department = request.POST.get("team_department", "").strip()
+    team_description = request.POST.get("team_description", "").strip()
+    lead_id = request.POST.get("team_lead")
+    member_ids = request.POST.getlist("team_members")
+    status = request.POST.get("status", "not_started")
+    priority = request.POST.get("priority", "medium")
+    start_date = request.POST.get("start_date") or None
+    due_date = request.POST.get("due_date") or None
+
+    if not project_name or not team_name:
+        messages.error(request, "Project name and team name are required.")
+        return redirect("dashboard")
+
+    if status not in dict(Project.STATUS_CHOICES):
+        status = "not_started"
+
+    if priority not in dict(Project.PRIORITY_CHOICES):
+        priority = "medium"
+
+    company_users = CompanyMember.objects.filter(
+        company=company,
+    ).select_related("user")
+    company_user_ids = set(company_users.values_list("user_id", flat=True))
+
+    lead_member = company_users.filter(user_id=lead_id).first() if lead_id else None
+    project_owner = lead_member.user if lead_member else request.user
+
+    if lead_member and lead_member.role == "member":
+        lead_member.role = "lead"
+        lead_member.save(update_fields=["role"])
+
+    team = Team.objects.create(
+        company=company,
+        name=team_name,
+        department=team_department,
+        description=team_description,
+    )
+
+    if lead_member:
+        TeamMember.objects.create(
+            team=team,
+            user=lead_member.user,
+            role="lead",
+        )
+
+    for member_id in member_ids:
+        try:
+            member_id = int(member_id)
+        except (TypeError, ValueError):
+            continue
+
+        if member_id not in company_user_ids:
+            continue
+
+        if lead_member and member_id == lead_member.user_id:
+            continue
+
+        TeamMember.objects.create(
+            team=team,
+            user_id=member_id,
+            role="member",
+        )
+
+    Project.objects.create(
+        team=team,
+        owner=project_owner,
+        name=project_name,
+        description=project_description,
+        status=status,
+        priority=priority,
+        start_date=start_date,
+        due_date=due_date,
+    )
+
+    messages.success(request, "Project, team, and members created successfully.")
+    return redirect("dashboard")
+
+
 @login_required(login_url="sign_in")
 def dashboard(request):
     # This section finds the logged-in user's company role.
-    company_member = CompanyMember.objects.filter(user=request.user).first()
+    company_member = CompanyMember.objects.filter(
+        user=request.user,
+    ).select_related("company").order_by("id").first()
 
     if company_member:
         if company_member.role == "company_admin":
-            return render(request, "role_dashboards/company_admin_dashboard.html")
+            if request.method == "POST":
+                form_name = request.POST.get("form_name")
+
+                if form_name == "create_admin_project":
+                    return _create_project_for_company_admin(request, company_member)
+
+            company_users = CompanyMember.objects.filter(
+                company=company_member.company,
+            ).select_related("user").order_by("user__username")
+            context = {
+                "company_users": company_users,
+                "project_status_choices": Project.STATUS_CHOICES,
+                "project_priority_choices": Project.PRIORITY_CHOICES,
+            }
+            return render(request, "role_dashboards/company_admin_dashboard.html", context)
 
         if company_member.role == "lead":
             # This section finds the team where the logged-in user is the lead.

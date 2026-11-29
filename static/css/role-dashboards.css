@@ -96,6 +96,100 @@
   display: block;
 }
 
+.admin-project-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100% - 2rem));
+  height: min(860px, calc(100vh - 2rem));
+  overflow: hidden;
+}
+
+.admin-project-modal .modal-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.modal-section-title {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #edf0f3;
+}
+
+.modal-section-title strong,
+.admin-member-picker > span {
+  color: #17181c;
+  font-weight: 900;
+}
+
+.modal-section-title span {
+  color: #667085;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.admin-member-picker {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.admin-member-list {
+  display: grid;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #dfe4ec;
+  border-radius: 8px;
+}
+
+.admin-member-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 0.85rem;
+  border-bottom: 1px solid #edf0f3;
+  cursor: pointer;
+}
+
+.admin-member-option:last-child {
+  border-bottom: 0;
+}
+
+.admin-member-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: #2f6fd8;
+}
+
+.admin-member-option span,
+.admin-member-option strong,
+.admin-member-option small {
+  display: block;
+  min-width: 0;
+}
+
+.admin-member-option strong {
+  color: #1d2430;
+}
+
+.admin-member-option small {
+  margin-top: 0.15rem;
+  color: #667085;
+  font-size: 0.84rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .task-board-card {
   padding: 0;
   overflow: hidden;
@@ -392,6 +486,10 @@
 }
 
 @media (max-width: 1199px) {
+  .admin-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
   .role-layout,
   .role-action-grid {
     grid-template-columns: 1fr;
