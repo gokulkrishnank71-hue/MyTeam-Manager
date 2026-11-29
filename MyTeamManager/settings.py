@@ -25,8 +25,7 @@ SECRET_KEY = 'django-insecure-@^e*dustz4s+mc&o#1_%=24n9+hczho)3z69h5knc$o(p0m!q@
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
-
+ALLOWED_HOSTS = ['gokul1.pythonanywhere.com', 'localhost', '127.0.0.1']
 
 # Application definition
 
@@ -129,10 +128,12 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
-
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = 'accounts.User'
+
+CSRF_TRUSTED_ORIGINS = ['https://gokul1.pythonanywhere.com']
